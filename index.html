@@ -506,6 +506,56 @@
         window.sortColumn = null;
         window.sortDirection = 'none';
 
+        let isHandlingPopState = false;
+        const MODAL_IDS = ['confirm-modal', 'item-modal', 'folder-modal', 'link-modal', 'move-modal', 'export-modal'];
+
+        function getOpenModalId() {
+            for (const id of MODAL_IDS) {
+                const el = document.getElementById(id);
+                if (el && !el.classList.contains('hidden')) return id;
+            }
+            return null;
+        }
+
+        function closeModalById(id) {
+            if (id === 'confirm-modal') window.closeConfirmModal();
+            else if (id === 'item-modal') window.closeItemModal();
+            else if (id === 'folder-modal') window.closeFolderModal();
+            else if (id === 'link-modal') window.closeLinkModal();
+            else if (id === 'move-modal') window.closeMoveModal();
+            else if (id === 'export-modal') window.closeExportModal();
+        }
+
+        function initHistoryNavigation() {
+            const state = history.state;
+            if (!state || !state.inventoryApp) {
+                history.replaceState({ inventoryApp: true, folderId: window.currentFolderId }, '');
+            } else if (state.folderId !== undefined) {
+                window.currentFolderId = state.folderId;
+            }
+
+            window.addEventListener('popstate', (event) => {
+                const openModal = getOpenModalId();
+                if (openModal) {
+                    closeModalById(openModal);
+                    history.pushState({ inventoryApp: true, folderId: window.currentFolderId }, '');
+                    return;
+                }
+
+                const nextState = event.state;
+                const targetFolderId = (nextState && nextState.inventoryApp) ? (nextState.folderId ?? null) : null;
+
+                isHandlingPopState = true;
+                window.currentFolderId = targetFolderId;
+                document.getElementById('search-input').value = '';
+                document.getElementById('global-search-input').value = '';
+                window.selectedFolders.clear();
+                window.selectedItems.clear();
+                window.renderView();
+                isHandlingPopState = false;
+            });
+        }
+
         const DEFAULT_FOLDERS = [
             { id: 'f_clothes', name: '服飾', color: '#B8977E', parentId: null, createdAt: 1 },
             { id: 'f_tops', name: '上衣', color: '#8C674E', parentId: 'f_clothes', createdAt: 2 },
@@ -563,6 +613,7 @@
 
         window.addEventListener('DOMContentLoaded', async () => {
             loadLocalData();
+            initHistoryNavigation();
 
             if (auth) {
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
@@ -864,10 +915,14 @@
         }
 
         window.navigateTo = function(folderId) {
+            if (window.currentFolderId === folderId) return;
             window.currentFolderId = folderId;
             document.getElementById('search-input').value = '';
             document.getElementById('global-search-input').value = '';
             clearSelection();
+            if (!isHandlingPopState) {
+                history.pushState({ inventoryApp: true, folderId: folderId }, '');
+            }
             renderView();
         };
 
