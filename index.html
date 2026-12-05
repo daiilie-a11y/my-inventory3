@@ -226,17 +226,19 @@
     </main>
 
     <!-- 底部批次操作列 -->
-    <div id="batch-action-bar" class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] max-w-md bg-warm-text text-white px-4 py-3 rounded-2xl shadow-xl flex items-center justify-between z-40 transition-all duration-300 translate-y-24 opacity-0">
-        <div class="flex items-center gap-2">
+    <div id="batch-action-bar" class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[94%] max-w-md bg-warm-text text-white px-3.5 py-3 rounded-2xl shadow-xl flex items-center justify-between z-40 transition-all duration-300 translate-y-24 opacity-0">
+        <div class="flex items-center gap-2 shrink-0">
             <div class="w-5 h-5 rounded-full bg-white flex items-center justify-center">
                 <i class="fa-solid fa-check text-warm-text text-[10px]"></i>
             </div>
-            <div class="text-sm font-bold tracking-wide">
+            <div class="text-xs sm:text-sm font-bold tracking-wide">
                 已選擇 <span id="batch-count" class="text-khaki-300">0</span> 個
             </div>
         </div>
-        <div class="flex items-center gap-3">
-            <!-- 新增的複製按鈕 -->
+        <div class="flex items-center gap-2.5 sm:gap-3">
+            <button id="batch-link-btn" onclick="openBatchLinkModal()" class="hidden text-xs font-bold text-khaki-300 hover:text-white transition-colors flex items-center gap-1">
+                <i class="fa-solid fa-link"></i> 連結
+            </button>
             <button id="batch-copy-btn" onclick="handleBatchCopy()" class="hidden text-xs font-bold text-khaki-300 hover:text-white transition-colors flex items-center gap-1">
                 <i class="fa-solid fa-copy"></i> 複製
             </button>
@@ -408,6 +410,29 @@
         </div>
     </div>
 
+    <!-- 連結至資料夾 Modal -->
+    <div id="link-modal" class="fixed inset-0 bg-warm-text/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden p-5 transform scale-95 opacity-0 transition-all duration-200" id="link-modal-content">
+            <h3 class="font-bold text-warm-text text-sm mb-1 flex items-center gap-1.5">
+                <i class="fa-solid fa-link text-khaki-500"></i> 連結至資料夾
+            </h3>
+            <p id="link-modal-hint" class="text-[11px] text-warm-muted mb-2">保留原位置並同步加入所選資料夾（數量與資料即時同步）。</p>
+            <div class="flex gap-2 mb-3 mt-2">
+                <input type="text" id="quick-link-folder-name" placeholder="快速新增資料夾..." class="flex-1 px-3 py-2 border border-warm-border rounded-xl text-xs focus:outline-none focus:border-khaki-500 bg-khaki-50">
+                <button type="button" onclick="quickAddLinkFolder()" class="px-3 py-2 bg-khaki-100 hover:bg-khaki-200 text-khaki-700 rounded-xl text-xs font-bold transition-colors shadow-sm">
+                    <i class="fa-solid fa-plus"></i>
+                </button>
+            </div>
+            <select id="link-target-select" size="8" class="w-full px-2 py-2 border border-warm-border rounded-xl text-base focus:outline-none focus:border-khaki-500 bg-khaki-50/50 mb-4 h-56 overflow-y-auto">
+                <!-- 動態注入階層選項 -->
+            </select>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeLinkModal()" class="px-4 py-2 text-xs font-semibold text-warm-muted">取消</button>
+                <button type="button" onclick="executeBatchLink()" class="px-4 py-2 bg-khaki-600 hover:bg-khaki-700 text-white rounded-xl text-xs font-bold">確認連結</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 移動至資料夾 Modal -->
     <div id="move-modal" class="fixed inset-0 bg-warm-text/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden p-5 transform scale-95 opacity-0 transition-all duration-200" id="move-modal-content">
@@ -438,9 +463,12 @@
             </div>
             <h3 id="confirm-title" class="font-bold text-warm-text text-sm">確認刪除？</h3>
             <p id="confirm-msg" class="text-xs text-warm-muted mt-1 mb-4">刪除後無法復原。若刪除資料夾，其內含物品將一併刪除。</p>
-            <div class="flex justify-center gap-2">
-                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-xs font-semibold text-warm-muted bg-khaki-50 rounded-xl">取消</button>
-                <button type="button" id="confirm-btn" class="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-xs font-bold">確定刪除</button>
+            <div class="flex flex-col gap-2">
+                <button type="button" id="confirm-secondary-btn" class="hidden w-full px-4 py-2 text-xs font-bold text-khaki-800 bg-khaki-100 hover:bg-khaki-200 rounded-xl transition-colors">僅移出此資料夾</button>
+                <div class="flex justify-center gap-2">
+                    <button type="button" onclick="closeConfirmModal()" class="flex-1 px-4 py-2 text-xs font-semibold text-warm-muted bg-khaki-50 rounded-xl">取消</button>
+                    <button type="button" id="confirm-btn" class="flex-1 px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-xs font-bold">確定刪除</button>
+                </div>
             </div>
         </div>
     </div>
@@ -473,6 +501,7 @@
         window.selectedItems = new Set();
         window.currentImageBase64 = '';
         window.confirmActionCallback = null;
+        window.confirmSecondaryCallback = null;
 
         window.sortColumn = null;
         window.sortDirection = 'none';
@@ -484,14 +513,53 @@
         ];
         const DEFAULT_ITEMS = [
             {
-                id: 'i_1', name: '純棉竹節面料T恤', note: '白色 M 碼', price: 390, quantity: 24, folderId: 'f_tops', image: '',
+                id: 'i_1', name: '純棉竹節面料T恤', note: '白色 M 碼', price: 390, quantity: 24, folderId: 'f_tops', folderIds: ['f_tops'], image: '',
                 style: { fontWeight: '500', color: '#3A322C', bgColor: '#FFFFFF' }, createdAt: 4
             },
             {
-                id: 'i_2', name: '設計感彎刀牛仔褲', note: '復古藍', price: 890, quantity: 15, folderId: 'f_bottoms', image: '',
+                id: 'i_2', name: '設計感彎刀牛仔褲', note: '復古藍', price: 890, quantity: 15, folderId: 'f_bottoms', folderIds: ['f_bottoms'], image: '',
                 style: { fontWeight: '700', color: '#523A2B', bgColor: '#FAF8F5' }, createdAt: 5
             }
         ];
+
+        function normalizeItemFolders(item) {
+            let ids = [];
+            if (Array.isArray(item.folderIds)) {
+                ids = [...item.folderIds];
+            } else if (item.folderId !== undefined && item.folderId !== null) {
+                ids = [item.folderId];
+            }
+            ids = Array.from(new Set(ids));
+            item.folderIds = ids;
+            item.folderId = ids.length > 0 ? ids[0] : null;
+            return item;
+        }
+
+        function normalizeAllData() {
+            window.items = (window.items || []).map(normalizeItemFolders);
+        }
+
+        function isItemInFolder(item, folderId) {
+            const ids = Array.isArray(item.folderIds) ? item.folderIds : (item.folderId !== undefined && item.folderId !== null ? [item.folderId] : []);
+            if (folderId === null) {
+                return ids.length === 0 || ids.includes(null);
+            }
+            return ids.includes(folderId);
+        }
+
+        function getFilteredItemsForCurrentView() {
+            const localSearchQuery = document.getElementById('search-input').value.toLowerCase().trim();
+            const globalSearchQuery = document.getElementById('global-search-input').value.toLowerCase().trim();
+
+            if (globalSearchQuery) {
+                return window.items.filter(i => i.name.toLowerCase().includes(globalSearchQuery));
+            }
+            let currentItems = window.items.filter(i => isItemInFolder(i, window.currentFolderId));
+            if (localSearchQuery) {
+                currentItems = currentItems.filter(i => i.name.toLowerCase().includes(localSearchQuery));
+            }
+            return currentItems;
+        }
 
         window.addEventListener('DOMContentLoaded', async () => {
             loadLocalData();
@@ -541,6 +609,7 @@
                     const data = snap.data();
                     window.folders = data.folders || [];
                     window.items = data.items || [];
+                    normalizeAllData();
                     saveToLocalStorage(); 
                     renderView();
                 } else {
@@ -557,14 +626,17 @@
                 const storedItems = localStorage.getItem('khaki_nested_items');
                 window.folders = storedFolders ? JSON.parse(storedFolders) : DEFAULT_FOLDERS;
                 window.items = storedItems ? JSON.parse(storedItems) : DEFAULT_ITEMS;
+                normalizeAllData();
                 if (!storedFolders) saveToLocalStorage();
             } catch (e) {
                 window.folders = DEFAULT_FOLDERS;
                 window.items = DEFAULT_ITEMS;
+                normalizeAllData();
             }
         }
 
         function saveToLocalStorage() {
+            normalizeAllData();
             localStorage.setItem('khaki_nested_folders', JSON.stringify(window.folders));
             localStorage.setItem('khaki_nested_items', JSON.stringify(window.items));
         }
@@ -614,7 +686,7 @@
             
             let targetItems = [];
             if (scope === 'current') {
-                targetItems = window.items.filter(i => i.folderId === window.currentFolderId);
+                targetItems = window.items.filter(i => isItemInFolder(i, window.currentFolderId));
             } else {
                 targetItems = [...window.items];
             }
@@ -625,11 +697,14 @@
             }
 
             const tableData = targetItems.map(item => {
-                let folderName = '主目錄';
-                if (item.folderId) {
-                    const folder = window.folders.find(f => f.id === item.folderId);
-                    if (folder) folderName = folder.name;
-                }
+                const ids = item.folderIds || [];
+                const names = ids.map(fid => {
+                    if (fid === null) return '主目錄';
+                    const f = window.folders.find(x => x.id === fid);
+                    return f ? f.name : null;
+                }).filter(Boolean);
+                const folderName = names.length > 0 ? names.join('、') : '主目錄';
+
                 return {
                     "資料夾位置": folderName,
                     "商品名稱": item.name,
@@ -859,22 +934,10 @@
 
             const tbody = document.getElementById('items-table-body');
             const emptyState = document.getElementById('empty-state');
-            
-            const localSearchQuery = document.getElementById('search-input').value.toLowerCase().trim();
             const globalSearchQuery = document.getElementById('global-search-input').value.toLowerCase().trim();
             
-            let currentItems = [];
-
-            if (globalSearchQuery) {
-                document.getElementById('item-section-title').innerHTML = '全區搜尋結果';
-                currentItems = window.items.filter(i => i.name.toLowerCase().includes(globalSearchQuery));
-            } else {
-                document.getElementById('item-section-title').innerHTML = '內容商品';
-                currentItems = window.items.filter(i => i.folderId === window.currentFolderId);
-                if(localSearchQuery) {
-                    currentItems = currentItems.filter(i => i.name.toLowerCase().includes(localSearchQuery));
-                }
-            }
+            document.getElementById('item-section-title').innerHTML = globalSearchQuery ? '全區搜尋結果' : '內容商品';
+            let currentItems = getFilteredItemsForCurrentView();
 
             if (window.sortColumn === 'name') {
                 currentItems.sort((a, b) => {
@@ -919,9 +982,14 @@
 
                 let folderBadge = '';
                 if (globalSearchQuery) {
-                    const folder = window.folders.find(f => f.id === item.folderId);
-                    const folderName = folder ? folder.name : '主目錄';
-                    folderBadge = `<span class="inline-block bg-warm-border/40 text-warm-text px-1.5 py-0.5 rounded text-[9px] mr-1 mb-0.5"><i class="fa-solid fa-folder text-[8px] mr-0.5 opacity-70"></i>${escapeHtml(folderName)}</span>`;
+                    const ids = item.folderIds || [];
+                    const names = ids.map(fid => {
+                        if (fid === null) return '主目錄';
+                        const f = window.folders.find(x => x.id === fid);
+                        return f ? f.name : null;
+                    }).filter(Boolean);
+                    const labelText = names.length > 0 ? names.join('、') : '主目錄';
+                    folderBadge = `<span class="inline-block bg-warm-border/40 text-warm-text px-1.5 py-0.5 rounded text-[9px] mr-1 mb-0.5"><i class="fa-solid fa-folder text-[8px] mr-0.5 opacity-70"></i>${escapeHtml(labelText)}</span>`;
                 }
 
                 tr.innerHTML = `
@@ -981,17 +1049,7 @@
             renderItemsTable(); updateBatchUI();
         };
         window.toggleSelectAllItems = function() {
-            const globalQuery = document.getElementById('global-search-input').value.toLowerCase().trim();
-            const localQuery = document.getElementById('search-input').value.toLowerCase().trim();
-            
-            let currentItems = [];
-            if(globalQuery) {
-                currentItems = window.items.filter(i => i.name.toLowerCase().includes(globalQuery));
-            } else {
-                currentItems = window.items.filter(i => i.folderId === window.currentFolderId);
-                if(localQuery) currentItems = currentItems.filter(i => i.name.toLowerCase().includes(localQuery));
-            }
-
+            const currentItems = getFilteredItemsForCurrentView();
             const isAll = currentItems.length > 0 && currentItems.every(i => window.selectedItems.has(i.id));
             if(isAll) currentItems.forEach(i => window.selectedItems.delete(i.id));
             else currentItems.forEach(i => window.selectedItems.add(i.id));
@@ -1017,12 +1075,15 @@
                 editBtn.classList.add('hidden');
             }
 
-            // 當有勾選商品，且沒有勾選資料夾時，才顯示複製按鈕
+            const onlyItemsSelected = window.selectedItems.size > 0 && window.selectedFolders.size === 0;
             const copyBtn = document.getElementById('batch-copy-btn');
-            if (window.selectedItems.size > 0 && window.selectedFolders.size === 0) {
+            const linkBtn = document.getElementById('batch-link-btn');
+            if (onlyItemsSelected) {
                 copyBtn.classList.remove('hidden');
+                linkBtn.classList.remove('hidden');
             } else {
                 copyBtn.classList.add('hidden');
+                linkBtn.classList.add('hidden');
             }
 
             if(total > 0) {
@@ -1032,7 +1093,6 @@
             }
         }
 
-        // 新增的批次複製功能
         window.handleBatchCopy = function() {
             if (window.selectedItems.size === 0) return;
 
@@ -1040,14 +1100,11 @@
             window.selectedItems.forEach(itemId => {
                 const item = window.items.find(i => i.id === itemId);
                 if (item) {
-                    // 深拷貝物件確保資料獨立
                     const newItem = JSON.parse(JSON.stringify(item));
-                    
-                    // 給予全新的 ID 與建立時間，並在名稱後加上標記
                     newItem.id = 'i_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
                     newItem.createdAt = Date.now();
                     newItem.name = item.name + ' (複製)';
-                    
+                    normalizeItemFolders(newItem);
                     window.items.push(newItem);
                     count++;
                 }
@@ -1057,6 +1114,112 @@
             clearSelection();
             renderView();
             showToast(`已成功複製 ${count} 項商品`, 'success');
+        };
+
+        function populateFolderSelect(selectId, disableFolderIds = new Set()) {
+            const select = document.getElementById(selectId);
+            const currentValue = select.value;
+            select.innerHTML = '<option value="root">📁 主目錄 (Root)</option>';
+
+            const buildOptions = (parentId, depth) => {
+                const children = window.folders.filter(f => f.parentId === parentId);
+                children.forEach(child => {
+                    const option = document.createElement('option');
+                    option.value = child.id;
+                    option.innerHTML = '&nbsp;'.repeat(depth * 4) + '└ ' + escapeHtml(child.name);
+                    if (disableFolderIds.has(child.id)) {
+                        option.disabled = true;
+                        option.className = 'text-warm-border italic';
+                    }
+                    select.appendChild(option);
+                    buildOptions(child.id, depth + 1);
+                });
+            };
+            buildOptions(null, 1);
+
+            if (currentValue && select.querySelector(`option[value="${currentValue}"]`)) {
+                select.value = currentValue;
+            }
+        }
+
+        window.openBatchLinkModal = function() {
+            if (window.selectedItems.size === 0) return;
+            populateFolderSelect('link-target-select');
+            document.getElementById('quick-link-folder-name').value = '';
+
+            const modal = document.getElementById('link-modal');
+            const content = document.getElementById('link-modal-content');
+            modal.classList.remove('hidden');
+            setTimeout(() => content.classList.remove('scale-95', 'opacity-0'), 10);
+        };
+
+        window.closeLinkModal = function() {
+            const modal = document.getElementById('link-modal');
+            const content = document.getElementById('link-modal-content');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => modal.classList.add('hidden'), 200);
+        };
+
+        window.quickAddLinkFolder = function() {
+            const input = document.getElementById('quick-link-folder-name');
+            const name = input.value.trim();
+            if (!name) return;
+
+            const select = document.getElementById('link-target-select');
+            let targetVal = select.value;
+            let parentId = null;
+
+            if (targetVal && targetVal !== 'root') {
+                const selectedOption = select.options[select.selectedIndex];
+                if (!selectedOption.disabled) parentId = targetVal;
+            }
+
+            const newFolder = {
+                id: 'f_' + Date.now(),
+                name,
+                color: '#B8977E',
+                parentId: parentId,
+                createdAt: Date.now()
+            };
+
+            window.folders.push(newFolder);
+            saveData();
+
+            input.value = '';
+            populateFolderSelect('link-target-select');
+            select.value = newFolder.id;
+            showToast('已快速建立資料夾', 'success');
+
+            if (window.currentFolderId === parentId) renderFolderGrid();
+        };
+
+        window.executeBatchLink = function() {
+            const targetVal = document.getElementById('link-target-select').value;
+            if (!targetVal) return;
+            const targetId = targetVal === 'root' ? null : targetVal;
+
+            let linkedCount = 0;
+            window.selectedItems.forEach(itemId => {
+                const item = window.items.find(i => i.id === itemId);
+                if (item) {
+                    normalizeItemFolders(item);
+                    if (!item.folderIds.includes(targetId)) {
+                        item.folderIds.push(targetId);
+                        item.folderId = item.folderIds[0];
+                        linkedCount++;
+                    }
+                }
+            });
+
+            saveData();
+            closeLinkModal();
+            clearSelection();
+            renderView();
+            if (linkedCount > 0) {
+                showToast(`已連結 ${linkedCount} 項商品（資料即時同步）`, 'success');
+            } else {
+                showToast('所選商品已在此資料夾中', 'info');
+            }
         };
 
         window.handleBatchEdit = function() {
@@ -1070,10 +1233,6 @@
         };
 
         function populateMoveOptions() {
-            const select = document.getElementById('move-target-select');
-            const currentValue = select.value;
-            select.innerHTML = '<option value="root">📁 主目錄 (Root)</option>';
-            
             const invalidTargets = new Set();
             window.selectedFolders.forEach(fid => {
                 invalidTargets.add(fid);
@@ -1085,27 +1244,7 @@
                 };
                 addDescendants(fid);
             });
-
-            const buildOptions = (parentId, depth) => {
-                const children = window.folders.filter(f => f.parentId === parentId);
-                children.forEach(child => {
-                    const option = document.createElement('option');
-                    option.value = child.id;
-                    option.innerHTML = '&nbsp;'.repeat(depth * 4) + '└ ' + escapeHtml(child.name);
-                    
-                    if(invalidTargets.has(child.id)) {
-                        option.disabled = true;
-                        option.className = 'text-warm-border italic';
-                    }
-                    select.appendChild(option);
-                    buildOptions(child.id, depth + 1);
-                });
-            };
-            buildOptions(null, 1);
-            
-            if(currentValue && select.querySelector(`option[value="${currentValue}"]`)) {
-                select.value = currentValue;
-            }
+            populateFolderSelect('move-target-select', invalidTargets);
         }
 
         window.openBatchMoveModal = function() {
@@ -1167,9 +1306,22 @@
                 const f = window.folders.find(x => x.id === id);
                 if(f) f.parentId = targetId;
             });
+
+            const globalSearchQuery = document.getElementById('global-search-input').value.trim();
             window.selectedItems.forEach(id => {
                 const i = window.items.find(x => x.id === id);
-                if(i) i.folderId = targetId;
+                if(i) {
+                    normalizeItemFolders(i);
+                    if (!globalSearchQuery) {
+                        i.folderIds = i.folderIds.filter(fid => fid !== window.currentFolderId);
+                    } else {
+                        i.folderIds = [];
+                    }
+                    if (!i.folderIds.includes(targetId)) {
+                        i.folderIds.push(targetId);
+                    }
+                    i.folderId = i.folderIds[0];
+                }
             });
 
             saveData();
@@ -1178,10 +1330,48 @@
             showToast('已成功移動項目', 'success');
         };
 
+        function deleteSelectedItemsCompletely() {
+            window.items = window.items.filter(i => !window.selectedItems.has(i.id));
+        }
+
         window.confirmBatchDelete = function() {
             const total = window.selectedFolders.size + window.selectedItems.size;
+            const globalSearchQuery = document.getElementById('global-search-input').value.trim();
+
+            const hasMultiLinkedItems = !globalSearchQuery && window.currentFolderId !== null && Array.from(window.selectedItems).some(id => {
+                const item = window.items.find(i => i.id === id);
+                return item && Array.isArray(item.folderIds) && item.folderIds.length > 1;
+            });
+
+            if (hasMultiLinkedItems && window.selectedFolders.size === 0) {
+                openConfirmModal(
+                    `處理這 ${total} 項商品？`,
+                    '部分商品已連結至其他資料夾。您可以選擇僅移出目前資料夾，或從所有地方徹底刪除。',
+                    () => {
+                        deleteSelectedItemsCompletely();
+                        saveData();
+                        clearSelection();
+                        showToast('已徹底刪除選取商品', 'success');
+                    },
+                    () => {
+                        window.selectedItems.forEach(id => {
+                            const item = window.items.find(i => i.id === id);
+                            if (item) {
+                                normalizeItemFolders(item);
+                                item.folderIds = item.folderIds.filter(fid => fid !== window.currentFolderId);
+                                item.folderId = item.folderIds[0] || null;
+                            }
+                        });
+                        saveData();
+                        clearSelection();
+                        showToast('已移出此資料夾（其他連結保留）', 'success');
+                    }
+                );
+                return;
+            }
+
             openConfirmModal(`確認刪除這 ${total} 個項目？`, '刪除資料夾會將其內部的所有資料夾與商品一併刪除。', () => {
-                window.items = window.items.filter(i => !window.selectedItems.has(i.id));
+                deleteSelectedItemsCompletely();
 
                 const foldersToDelete = new Set(window.selectedFolders);
                 const addDescendants = (parentId) => {
@@ -1193,7 +1383,12 @@
                 window.selectedFolders.forEach(fid => addDescendants(fid));
 
                 window.folders = window.folders.filter(f => !foldersToDelete.has(f.id));
-                window.items = window.items.filter(i => !foldersToDelete.has(i.folderId));
+                window.items.forEach(item => {
+                    normalizeItemFolders(item);
+                    item.folderIds = item.folderIds.filter(fid => !foldersToDelete.has(fid));
+                    item.folderId = item.folderIds[0] || null;
+                });
+                window.items = window.items.filter(item => !foldersToDelete.has(item.folderId) && item.folderIds.length > 0 || item.folderIds.includes(null));
 
                 saveData();
                 clearSelection();
@@ -1415,7 +1610,6 @@
                 note: document.getElementById('item-note').value.trim(),
                 price: priceVal !== '' ? Number(priceVal) : 0,
                 quantity: parseInt(document.getElementById('item-quantity').value)||0,
-                folderId: window.currentFolderId,
                 image: window.currentImageBase64,
                 style: {
                     fontWeight: document.getElementById('item-font-weight').value,
@@ -1426,9 +1620,19 @@
 
             if(id) {
                 const idx = window.items.findIndex(i => i.id === id);
-                if(idx > -1) window.items[idx] = { ...window.items[idx], ...data };
+                if(idx > -1) {
+                    const existing = normalizeItemFolders(window.items[idx]);
+                    window.items[idx] = normalizeItemFolders({ ...existing, ...data });
+                }
             } else {
-                window.items.push({ id: 'i_' + Date.now(), createdAt: Date.now(), ...data });
+                const initialFolders = [window.currentFolderId];
+                window.items.push(normalizeItemFolders({
+                    id: 'i_' + Date.now(),
+                    createdAt: Date.now(),
+                    folderId: window.currentFolderId,
+                    folderIds: initialFolders,
+                    ...data
+                }));
             }
 
             saveData();
@@ -1438,10 +1642,18 @@
             showToast('商品已儲存', 'success');
         };
 
-        function openConfirmModal(title, msg, callback) {
+        function openConfirmModal(title, msg, callback, secondaryCallback = null) {
             document.getElementById('confirm-title').textContent = title;
             document.getElementById('confirm-msg').textContent = msg;
             window.confirmActionCallback = callback;
+            window.confirmSecondaryCallback = secondaryCallback;
+
+            const secBtn = document.getElementById('confirm-secondary-btn');
+            if (secondaryCallback) {
+                secBtn.classList.remove('hidden');
+            } else {
+                secBtn.classList.add('hidden');
+            }
             
             const modal = document.getElementById('confirm-modal');
             const content = document.getElementById('confirm-modal-content');
@@ -1455,6 +1667,12 @@
             content.classList.add('scale-95', 'opacity-0');
             setTimeout(() => modal.classList.add('hidden'), 200);
             window.confirmActionCallback = null;
+            window.confirmSecondaryCallback = null;
+        };
+
+        document.getElementById('confirm-secondary-btn').onclick = () => {
+            if(window.confirmSecondaryCallback) window.confirmSecondaryCallback();
+            closeConfirmModal();
         };
 
         document.getElementById('confirm-btn').onclick = () => {
