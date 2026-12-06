@@ -585,6 +585,12 @@
         window.addEventListener('pointerup', endDragSelect);
         window.addEventListener('pointercancel', endDragSelect);
 
+        function scrollToPageTop() {
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            document.documentElement.scrollTop = 0;
+            document.body.scrollTop = 0;
+        }
+
         function getOpenModalId() {
             for (const id of MODAL_IDS) {
                 const el = document.getElementById(id);
@@ -603,6 +609,10 @@
         }
 
         function initHistoryNavigation() {
+            if ('scrollRestoration' in history) {
+                history.scrollRestoration = 'manual';
+            }
+
             const state = history.state;
             if (!state || !state.inventoryApp) {
                 history.replaceState({ inventoryApp: true, folderId: window.currentFolderId }, '');
@@ -628,6 +638,11 @@
                 window.selectedFolders.clear();
                 window.selectedItems.clear();
                 window.renderView();
+                scrollToPageTop();
+                requestAnimationFrame(() => {
+                    scrollToPageTop();
+                    setTimeout(scrollToPageTop, 0);
+                });
                 isHandlingPopState = false;
             });
         }
@@ -1000,6 +1015,7 @@
                 history.pushState({ inventoryApp: true, folderId: folderId }, '');
             }
             renderView();
+            scrollToPageTop();
         };
 
         function renderFolderGrid() {
