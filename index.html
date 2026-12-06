@@ -53,11 +53,11 @@
         }
         .round-checkbox {
             appearance: none;
-            width: 20px;
-            height: 20px;
-            border: 2px solid rgba(255, 255, 255, 0.8);
+            width: 15px;
+            height: 15px;
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
             border-radius: 50%;
-            background-color: rgba(0, 0, 0, 0.2);
+            background-color: rgba(0, 0, 0, 0.22);
             cursor: pointer;
             position: relative;
             transition: all 0.2s ease;
@@ -72,10 +72,10 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%) rotate(45deg);
-            width: 5px;
-            height: 10px;
-            border-bottom: 2px solid #A68065;
-            border-right: 2px solid #A68065;
+            width: 4px;
+            height: 8px;
+            border-bottom: 1.8px solid #A68065;
+            border-right: 1.8px solid #A68065;
             margin-top: -1px;
         }
         input[type="number"]::-webkit-inner-spin-button,
@@ -86,6 +86,11 @@
         input[type="number"] { -moz-appearance: textfield; }
         .folder-card-bg {
             background: linear-gradient(135deg, #B8977E 0%, #8C674E 100%);
+        }
+        .drag-select-zone {
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
         }
     </style>
 </head>
@@ -135,10 +140,10 @@
     <main class="max-w-4xl w-full mx-auto px-3 sm:px-4 pt-4 space-y-5">
         
         <section id="folder-section" class="hidden">
-            <h2 class="text-xs font-bold text-khaki-700 mb-2.5 flex items-center gap-1.5">
+            <h2 class="text-xs font-bold text-khaki-700 mb-2 flex items-center gap-1.5">
                 <i class="fa-regular fa-folder-open"></i> 子資料夾
             </h2>
-            <div id="folder-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 sm:gap-3">
+            <div id="folder-grid" class="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-2 sm:gap-2.5">
                 <!-- 動態注入資料夾卡片 -->
             </div>
         </section>
@@ -163,7 +168,7 @@
             <div class="bg-white rounded-2xl border border-warm-border shadow-2xs overflow-hidden">
                 <table class="w-full text-left table-fixed border-collapse">
                     <colgroup>
-                        <col class="w-[26px] sm:w-[36px]">
+                        <col class="w-[30px] sm:w-[38px]">
                         <col class="w-[42px] sm:w-[54px]">
                         <col class="w-auto">
                         <col class="w-[54px] sm:w-[75px]">
@@ -508,6 +513,77 @@
 
         let isHandlingPopState = false;
         const MODAL_IDS = ['confirm-modal', 'item-modal', 'folder-modal', 'link-modal', 'move-modal', 'export-modal'];
+
+        // 滑動連續勾選狀態
+        const dragSelect = {
+            active: false,
+            moved: false,
+            mode: true, // true: 勾選, false: 取消勾選
+            startId: null,
+            lastVisitedId: null
+        };
+
+        function applyItemSelectionState(itemId, shouldSelect) {
+            if (!itemId) return;
+            const currentlySelected = window.selectedItems.has(itemId);
+            if (currentlySelected === shouldSelect) return;
+
+            if (shouldSelect) window.selectedItems.add(itemId);
+            else window.selectedItems.delete(itemId);
+
+            const cb = document.querySelector(`input[data-item-checkbox="${itemId}"]`);
+            if (cb) cb.checked = shouldSelect;
+
+            const currentItems = getFilteredItemsForCurrentView();
+            const allChecked = currentItems.length > 0 && currentItems.every(i => window.selectedItems.has(i.id));
+            const selectAllEl = document.getElementById('select-all-items');
+            if (selectAllEl) selectAllEl.checked = allChecked;
+
+            updateBatchUI();
+        }
+
+        function startDragSelect(itemId, e) {
+            if (e.button !== undefined && e.button !== 0) return;
+            const willSelect = !window.selectedItems.has(itemId);
+            dragSelect.active = true;
+            dragSelect.moved = false;
+            dragSelect.mode = willSelect;
+            dragSelect.startId = itemId;
+            dragSelect.lastVisitedId = itemId;
+            applyItemSelectionState(itemId, willSelect);
+        }
+
+        function handleDragSelectMove(clientX, clientY) {
+            if (!dragSelect.active) return;
+            const el = document.elementFromPoint(clientX, clientY);
+            if (!el) return;
+            const row = el.closest('tr[data-item-id]');
+            if (!row) return;
+            const itemId = row.getAttribute('data-item-id');
+            if (!itemId || itemId === dragSelect.lastVisitedId) return;
+
+            dragSelect.moved = true;
+            dragSelect.lastVisitedId = itemId;
+            applyItemSelectionState(itemId, dragSelect.mode);
+        }
+
+        function endDragSelect() {
+            if (!dragSelect.active) return;
+            dragSelect.active = false;
+            setTimeout(() => {
+                dragSelect.moved = false;
+                dragSelect.startId = null;
+                dragSelect.lastVisitedId = null;
+            }, 0);
+        }
+
+        window.addEventListener('pointermove', (e) => {
+            if (!dragSelect.active) return;
+            handleDragSelectMove(e.clientX, e.clientY);
+        }, { passive: true });
+
+        window.addEventListener('pointerup', endDragSelect);
+        window.addEventListener('pointercancel', endDragSelect);
 
         function getOpenModalId() {
             for (const id of MODAL_IDS) {
@@ -948,7 +1024,7 @@
                 const isSelected = window.selectedFolders.has(folder.id);
                 const card = document.createElement('div');
                 
-                card.className = `relative aspect-square rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between shadow-sm cursor-pointer hover:shadow-md transition-transform active:scale-95 border-2 ${isSelected ? 'border-khaki-700' : 'border-transparent opacity-90'}`;
+                card.className = `relative aspect-square rounded-xl p-2 flex flex-col justify-between shadow-2xs cursor-pointer hover:shadow-sm transition-transform active:scale-95 border-2 ${isSelected ? 'border-khaki-700' : 'border-transparent opacity-95'}`;
                 
                 if (folder.color) {
                     card.style.backgroundColor = folder.color;
@@ -962,7 +1038,7 @@
                 };
 
                 const cbWrapper = document.createElement('div');
-                cbWrapper.className = 'absolute top-2 left-2 z-10';
+                cbWrapper.className = 'absolute top-1.5 left-1.5 z-10 leading-none';
                 cbWrapper.innerHTML = `<input type="checkbox" class="round-checkbox" ${isSelected ? 'checked' : ''}>`;
                 
                 const cb = cbWrapper.querySelector('input');
@@ -972,10 +1048,10 @@
                 };
 
                 const content = document.createElement('div');
-                content.className = 'mt-auto text-white';
+                content.className = 'mt-auto text-white min-w-0';
                 content.innerHTML = `
-                    <i class="fa-solid fa-folder text-xl sm:text-2xl mb-1 opacity-80"></i>
-                    <div class="font-bold text-[11px] sm:text-xs truncate tracking-wide">${escapeHtml(folder.name)}</div>
+                    <i class="fa-solid fa-folder text-sm sm:text-base mb-0.5 opacity-85"></i>
+                    <div class="font-bold text-[10px] sm:text-[11px] truncate tracking-tight leading-tight">${escapeHtml(folder.name)}</div>
                 `;
 
                 card.appendChild(cbWrapper);
@@ -1031,6 +1107,7 @@
 
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-warm-border/60 hover:opacity-95 transition-opacity';
+                tr.setAttribute('data-item-id', item.id);
                 tr.style.backgroundColor = item.style.bgColor || '#FFFFFF';
 
                 const displayPrice = (item.price !== undefined && item.price !== null && item.price !== '') ? `$${item.price}` : '-';
@@ -1048,8 +1125,8 @@
                 }
 
                 tr.innerHTML = `
-                    <td class="p-1 sm:p-2 text-center">
-                        <input type="checkbox" onchange="toggleItemSelection('${item.id}')" ${isSelected ? 'checked' : ''} class="w-3.5 h-3.5 text-khaki-600 rounded border-warm-border cursor-pointer accent-khaki-600">
+                    <td class="p-1 sm:p-2 text-center drag-select-zone cursor-pointer" data-drag-cell="${item.id}">
+                        <input type="checkbox" data-item-checkbox="${item.id}" ${isSelected ? 'checked' : ''} class="w-3.5 h-3.5 text-khaki-600 rounded border-warm-border cursor-pointer accent-khaki-600 pointer-events-none">
                     </td>
                     <td class="py-2 px-0.5 sm:px-1">
                         <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-khaki-50 border border-warm-border overflow-hidden flex items-center justify-center">
@@ -1078,6 +1155,13 @@
                         </button>
                     </td>
                 `;
+
+                const dragCell = tr.querySelector(`[data-drag-cell="${item.id}"]`);
+                dragCell.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    startDragSelect(item.id, e);
+                });
+
                 tbody.appendChild(tr);
             });
 
